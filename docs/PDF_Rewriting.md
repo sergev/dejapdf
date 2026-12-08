@@ -194,9 +194,17 @@ the paper around: JPEG halves the chroma resolution and so spreads the
 colour of a thin stroke beyond it, but blurring keeps the sum. Near-black
 marks are black; the rest form a palette of up to 8 colours by k-means
 weighted by area, centres closer than 40 merged, and each mark takes the
-nearest colour, black included, so that a line of text is one colour. On a
+nearest colour, black included, so that a line of text is one colour.
+Near-neutral colours of like hue are then joined if the histogram of their
+marks' lightness has no valley between them: dark gray text scanned
+unevenly is one ink, not part black and part light gray. On a
 faded page, near-neutral ink lighter than a third of the paper's luminance
 is darkened to it; saturated colours stay as printed.
+
+**The resolution.** These sizes follow the dpi the image is drawn at. Some
+PDFs draw a pixel to a point, making the page several feet long and the
+scan 72 dpi. Below 150 dpi the page is taken to be at most 14 inches long,
+which gives a higher dpi, up to 400.
 
 **The background.** `Background` reduces the scan to about 100 dpi (by
 the factor nearest to dpi/100) and fills what the text covered, so that

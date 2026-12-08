@@ -122,9 +122,9 @@ func TestSeparate(t *testing.T) {
 				}
 				px := v.(*raster.Pixmap)
 				n := len(r.Raw(r.Get(int(u.Image.Ref)).(*pdfread.Stream)))
-				m := segment.Mask(px, u.DPIX)
+				m := segment.Mask(px, resolution(u))
 				js = append(js, shapes.Split(m))
-				l, err := background(px, m, u.DPIX, int(DefaultQuality*float64(n)))
+				l, err := background(px, m, resolution(u), int(DefaultQuality*float64(n)))
 				if err != nil {
 					t.Fatal(err)
 				}

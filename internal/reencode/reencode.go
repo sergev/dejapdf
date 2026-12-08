@@ -89,7 +89,7 @@ func Reencode(r *pdfread.Reader, doc *scan.Document, out io.Writer, opt Options)
 				ims = append(ims, u.Image)
 			} else {
 				seps = append(seps, u.Image)
-				dpi[u.Image] = max(u.DPIX, u.DPIY)
+				dpi[u.Image] = resolution(u)
 			}
 		}
 	}

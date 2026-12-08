@@ -101,8 +101,9 @@ Data flows from DjVu decoding through re-encoding to the PDF writer:
   Reader, alike blurred (26 dB at 50 dpi). Etudes 15× (9.1× lossless;
   the text layer, copied, is 2.1 MB of it).
   Images are separated in parallel within `memoryBudget` (2 GB,
-  estimated per pixel): a scan said to be 72 dpi has its background at
-  full size.
+  estimated per pixel). `resolution` corrects the dpi of scans drawn a
+  pixel to a point: under 150 dpi, the page is taken for at most 14
+  inches long (up to 400 dpi).
   `Options.Pages` (`-p`) keeps only those pages (`rewrite.Select`: a
   one-level page tree, inherited attributes copied into each page,
   references to the others null, page labels dropped). A document with
@@ -140,7 +141,9 @@ Data flows from DjVu decoding through re-encoding to the PDF writer:
   lightness from its 25th–50th percentile pixels, hue from the mark and
   its halo summed against the paper (JPEG chroma subsampling spreads a
   stroke's colour but keeps its sum); k-means palette of up to 8,
-  merging close centres (luma at half weight), each mark the nearest.
+  merging close centres (luma at half weight), each mark the nearest;
+  `joinShades` then joins near-neutral colours with no valley between
+  them in the histogram of lightness (uneven gray text is one ink).
   `Enhance` darkens faded near-neutral ink to a third of the paper's
   luminance (saturated colours and the paper stay as printed).
   Light text on dark or coloured ground stays in the background.

@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/sergev/dejapdf/internal/djvu"
@@ -183,5 +184,44 @@ func TestEnhance(t *testing.T) {
 	g.Enhance(250)
 	if g.Palette[1] != (Color{40, 40, 40}) {
 		t.Errorf("black on white changed: %v", g.Palette)
+	}
+}
+
+// TestShades: evenly spread grays are one ink; black and a gray with
+// nothing between stay two, and so does a colour.
+func TestShades(t *testing.T) {
+	marks := func(from, to, step int) (ms []mark) {
+		for v := from; v <= to; v += step {
+			ms = append(ms, mark{[3]float64{float64(v), float64(v), float64(v)}, 100})
+		}
+		return ms
+	}
+	for _, c := range []struct {
+		name    string
+		marks   []mark
+		gray    Color
+		palette []Color
+	}{
+		{"dark", marks(40, 110, 1), Color{120, 120, 120}, []Color{{}}},
+		{"faded", marks(50, 170, 1), Color{130, 130, 130}, []Color{{110, 110, 110}}},
+		{"two inks", append(marks(0, 20, 1), marks(120, 140, 1)...), Color{130, 130, 130},
+			[]Color{{}, {130, 130, 130}}},
+		{"colour", marks(40, 110, 1), Color{200, 100, 20}, []Color{{}, {200, 100, 20}}},
+	} {
+		f := &Foreground{Palette: []Color{{}, c.gray}, Index: make([]int, len(c.marks))}
+		for i, m := range c.marks {
+			if m.c[0] > 60 {
+				f.Index[i] = 1
+			}
+		}
+		f.joinShades(c.marks)
+		if !slices.Equal(f.Palette, c.palette) {
+			t.Errorf("%s: palette %v, want %v", c.name, f.Palette, c.palette)
+		}
+		for i, k := range f.Index {
+			if k >= len(f.Palette) {
+				t.Fatalf("%s: mark %d has colour %d of %d", c.name, i, k, len(f.Palette))
+			}
+		}
 	}
 }

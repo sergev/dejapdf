@@ -120,6 +120,25 @@ func separate(r *pdfread.Reader, ims []*scan.Image, dpi map[*scan.Image]float64,
 	st.After += after
 }
 
+// A scan said to be under minDPI is taken for one of a page at most
+// maxPage inches long, up to maxDPI.
+const (
+	minDPI  = 150
+	maxPage = 14
+	maxDPI  = 400
+)
+
+// resolution is the dpi a scan is separated at: as drawn, unless it is
+// low only because the page is made too large (a pixel to a point).
+func resolution(u scan.Use) float64 {
+	dpi := max(u.DPIX, u.DPIY)
+	if dpi >= minDPI {
+		return dpi
+	}
+	long := float64(max(u.Image.Width, u.Image.Height))
+	return max(dpi, min(long/maxPage, maxDPI))
+}
+
 // memoryBudget caps the estimated memory, in bytes, of the images being
 // separated at once. A larger image runs alone.
 var memoryBudget int64 = 2 << 30

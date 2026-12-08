@@ -32,18 +32,20 @@ var (
 	minShift    = 1.0 // least darkening of the paper around to take a hue from
 )
 
+// mark is a mark's colour and its area.
+type mark struct {
+	c      [3]float64
+	weight int
+}
+
 // Colors gives the marks of j, made from p's mask, their colours. The
 // lightness is the mean of a mark's pixels from the 25th to the 50th
 // percentile: the lighter half is the edges, mixed with the paper; the
 // darkest quarter is noise. The hue is that of the mark and its
 // halo summed against the paper around: blur, and the chroma
 // subsampling of JPEG, spread a thin stroke's colour, but keep its sum.
-// The colours are then quantised.
+// The colours are then quantised, and shades of one ink joined.
 func Colors(p *raster.Pixmap, j *jb2.Image) *Foreground {
-	type mark struct {
-		c      [3]float64
-		weight int
-	}
 	// Which mark each pixel belongs to, +1.
 	owner := make([]int32, p.W*p.H)
 	for k, bl := range j.Blits {
@@ -224,11 +226,100 @@ func Colors(p *raster.Pixmap, j *jb2.Image) *Foreground {
 		}
 		f.Index[i] = best
 	}
+	f.joinShades(marks)
 	f.Area = make([]int, len(f.Palette))
 	for i, m := range marks {
 		f.Area[f.Index[i]] += m.weight
 	}
 	return f
+}
+
+// joinShades joins near-neutral colours (black, grays) that are one ink
+// printed or scanned unevenly: without it a page of dark gray text comes
+// out part black, part light gray. The joined ink is the mean of its
+// marks, or black if that is dark.
+func (f *Foreground) joinShades(marks []mark) {
+	for a := 0; a < len(f.Palette); a++ {
+		for b := a + 1; b < len(f.Palette); b++ {
+			c, ok := f.oneInk(marks, a, b)
+			if !ok {
+				continue
+			}
+			f.Palette[a] = Color{}
+			if luma(c) > float64(blackLevel) {
+				f.Palette[a] = Color{byte(c[0] + 0.5), byte(c[1] + 0.5), byte(c[2] + 0.5)}
+			}
+			f.Palette = slices.Delete(f.Palette, b, b+1)
+			for i, k := range f.Index {
+				if k == b {
+					f.Index[i] = a
+				} else if k > b {
+					f.Index[i] = k - 1
+				}
+			}
+			b = a // the joined ink against all the others again
+		}
+	}
+}
+
+// shadeChroma is how far the hues of shades of one ink may differ.
+const shadeChroma = 12
+
+// oneInk reports whether colours a and b are shades of one near-neutral
+// ink, and their mean: of like hue, with no valley between their peaks
+// in the histogram of lightness by area.
+func (f *Foreground) oneInk(marks []mark, a, b int) ([3]float64, bool) {
+	var mean [3]float64
+	if !neutral(f.Palette[a]) || !neutral(f.Palette[b]) {
+		return mean, false
+	}
+	var sum [2][3]float64
+	var area [2]float64
+	var hist [2][18]float64 // steps of 16 levels, with a margin
+	for i, m := range marks {
+		s := 0
+		switch f.Index[i] {
+		case a:
+		case b:
+			s = 1
+		default:
+			continue
+		}
+		w := float64(m.weight)
+		for n := range 3 {
+			sum[s][n] += w * m.c[n]
+		}
+		area[s] += w
+		hist[s][1+min(max(int(luma(m.c)), 0), 255)/16] += w
+	}
+	if area[0] == 0 || area[1] == 0 {
+		return mean, false
+	}
+	var d [3]float64 // between the means
+	for n := range 3 {
+		mean[n] = (sum[0][n] + sum[1][n]) / (area[0] + area[1])
+		d[n] = sum[0][n]/area[0] - sum[1][n]/area[1]
+	}
+	if y := luma(d); max(abs(d[2]-y)/1.772, abs(d[0]-y)/1.402) > shadeChroma {
+		return mean, false
+	}
+	var h [18]float64 // both, smoothed
+	var peak [2]int
+	for i := 1; i < 17; i++ {
+		for s := range hist {
+			h[i] += hist[s][i-1] + 2*hist[s][i] + hist[s][i+1]
+			if hist[s][i] > hist[s][peak[s]] {
+				peak[s] = i
+			}
+		}
+	}
+	lo, hi := min(peak[0], peak[1]), max(peak[0], peak[1])
+	return mean, slices.Min(h[lo:hi+1]) >= min(h[lo], h[hi])/2
+}
+
+// neutral reports whether c is near gray.
+func neutral(c Color) bool {
+	return int(max(c[0], c[1], c[2]))-int(min(c[0], c[1], c[2])) <= blackChroma
 }
 
 // rgb is pixel i of p as RGB.
@@ -277,9 +368,6 @@ func Paper(p *raster.Pixmap) int { return paper(Gray(p)) }
 // one factor to bring it there. Saturated colours are as printed, and
 // the paper is left as it is.
 func (f *Foreground) Enhance(paper int) {
-	neutral := func(c Color) bool {
-		return int(max(c[0], c[1], c[2]))-int(min(c[0], c[1], c[2])) <= blackChroma
-	}
 	sum, n := 0.0, 0
 	for k, c := range f.Palette {
 		if neutral(c) {
