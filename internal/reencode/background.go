@@ -27,11 +27,14 @@ type layer struct {
 	k       int // the image reduced by
 }
 
+// reduction is what the background of a scan at dpi is reduced by.
+func reduction(dpi float64) int { return max(1, int(dpi/100+0.5)) }
+
 // background codes the background of a scan at dpi with text mask m:
 // reduced to about 100 dpi, filled under the mask, as JPX of at most
 // budget bytes, or a fill when one colour.
 func background(p *raster.Pixmap, m *raster.Bitmap, dpi float64, budget int) (*layer, error) {
-	k := max(1, int(dpi/100+0.5))
+	k := reduction(dpi)
 	r0 := max(2, int(dpi/100+0.5))
 	bg := segment.Background(p, m, k, r0, max(r0+2, int(dpi/20)))
 	if c, ok := segment.Uniform(bg); ok {

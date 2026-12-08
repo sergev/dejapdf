@@ -415,6 +415,35 @@ func parallel(n int, f func(int)) {
 	wg.Wait()
 }
 
+// parallelWithin is parallel starting f(i) only when the costs of those
+// running and its own are within budget, or when none is running.
+func parallelWithin(budget int64, n int, cost func(int) int64, f func(int)) {
+	var mu sync.Mutex
+	cond := sync.NewCond(&mu)
+	var wg sync.WaitGroup
+	var used int64
+	running, procs := 0, runtime.GOMAXPROCS(0)
+	for i := range n {
+		c := cost(i)
+		mu.Lock()
+		for running > 0 && (running >= procs || used+c > budget) {
+			cond.Wait()
+		}
+		running++
+		used += c
+		mu.Unlock()
+		wg.Go(func() {
+			f(i)
+			mu.Lock()
+			running--
+			used -= c
+			mu.Unlock()
+			cond.Signal()
+		})
+	}
+	wg.Wait()
+}
+
 // nothing explains why there is nothing to re-encode.
 func nothing(doc *scan.Document, why map[string]int) error {
 	n := 0

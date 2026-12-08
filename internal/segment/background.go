@@ -17,12 +17,11 @@ import "github.com/sergev/dejapdf/internal/raster"
 // RGB.
 func Background(p *raster.Pixmap, m *raster.Bitmap, k, r0, r1 int) *raster.Pixmap {
 	d := distance(m, p.W, p.H, r1)
-	far := reduce(p, k, func(y int, wt []float64) {
+	far := paperLum(p, k, func(y int, wt []float64) {
 		for x, di := range d[y*p.W : (y+1)*p.W] {
 			wt[x] = float64(b2f(int(di) >= r1))
 		}
 	})
-	pull(far)
 	g := Gray(p)
 	w := (p.W + k - 1) / k
 	lv := reduce(p, k, func(y int, wt []float64) {
@@ -32,7 +31,7 @@ func Background(p *raster.Pixmap, m *raster.Bitmap, k, r0, r1 int) *raster.Pixma
 			switch {
 			case di >= r1:
 				wt[x] = 1
-			case di <= r0, float64(g[i0+x]) < lum(far, y/k*w+x/k)-ghost:
+			case di <= r0, float64(g[i0+x]) < far[y/k*w+x/k]-ghost:
 				wt[x] = 0
 			default:
 				wt[x] = float64(di-r0) / float64(r1-r0)
@@ -56,6 +55,18 @@ func b2f(b bool) int {
 		return 1
 	}
 	return 0
+}
+
+// paperLum is the luminance of p reduced with the weights and filled.
+// The pyramid, 4 times larger, is freed on return.
+func paperLum(p *raster.Pixmap, k int, weights func(y int, wt []float64)) []float64 {
+	lv := reduce(p, k, weights)
+	pull(lv)
+	out := make([]float64, lv.w*lv.h)
+	for c := range out {
+		out[c] = lum(lv, c)
+	}
+	return out
 }
 
 // lum is the luminance of cell c.

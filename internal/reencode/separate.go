@@ -41,7 +41,8 @@ func separate(r *pdfread.Reader, ims []*scan.Image, dpi map[*scan.Image]float64,
 		q = DefaultQuality
 	}
 	ss := make([]*separated, len(ims))
-	parallel(len(ims), func(i int) {
+	cost := func(i int) int64 { return separateMemory(ims[i], dpi[ims[i]]) }
+	parallelWithin(memoryBudget, len(ims), cost, func(i int) {
 		defer w.add(ims[i], separateCost.decode)
 		s := &separated{im: ims[i], dpi: dpi[ims[i]]}
 		ss[i] = s
@@ -117,6 +118,19 @@ func separate(r *pdfread.Reader, ims []*scan.Image, dpi map[*scan.Image]float64,
 	st.Replaced += len(keep)
 	st.Before += before
 	st.After += after
+}
+
+// memoryBudget caps the estimated memory, in bytes, of the images being
+// separated at once. A larger image runs alone.
+var memoryBudget int64 = 2 << 30
+
+// separateMemory estimates the memory in use while im is separated: its
+// pixels, luminance and distances from the mask, and the pyramids of
+// segment.Background, 52 bytes a cell.
+func separateMemory(im *scan.Image, dpi float64) int64 {
+	k := int64(reduction(dpi))
+	n := int64(im.Width) * int64(im.Height)
+	return 16*n + 52*n/(k*k)
 }
 
 // inset moves the edges of a cropped stencil inside their device

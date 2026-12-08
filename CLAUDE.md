@@ -100,6 +100,9 @@ Data flows from DjVu decoding through re-encoding to the PDF writer:
   (opj_decompress, jbig2dec); pages render in MuPDF, and print in
   Reader, alike blurred (26 dB at 50 dpi). Etudes 15× (9.1× lossless;
   the text layer, copied, is 2.1 MB of it).
+  Images are separated in parallel within `memoryBudget` (2 GB,
+  estimated per pixel): a scan said to be 72 dpi has its background at
+  full size.
   `Options.Pages` (`-p`) keeps only those pages (`rewrite.Select`: a
   one-level page tree, inherited attributes copied into each page,
   references to the others null, page labels dropped). A document with
