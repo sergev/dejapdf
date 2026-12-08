@@ -37,7 +37,7 @@ func TestBackground(t *testing.T) {
 		}
 	}
 	m := segment.Mask(p, dpi)
-	l, err := background(p, m, dpi, 100000)
+	l, err := background(p, m, nil, dpi, 100000)
 	if err != nil || l.uniform {
 		t.Fatalf("background: %v, uniform %v", err, l != nil && l.uniform)
 	}
@@ -69,7 +69,7 @@ func TestBackground(t *testing.T) {
 	for i := range p.Pix {
 		p.Pix[i] = 250
 	}
-	l, err = background(p, segment.Mask(p, dpi), dpi, 1000)
+	l, err = background(p, segment.Mask(p, dpi), nil, dpi, 1000)
 	if err != nil || !l.uniform || l.fill != (segment.Color{250, 250, 250}) {
 		t.Errorf("white page: %v %+v", err, l)
 	}
@@ -122,9 +122,9 @@ func TestSeparate(t *testing.T) {
 				}
 				px := v.(*raster.Pixmap)
 				n := len(r.Raw(r.Get(int(u.Image.Ref)).(*pdfread.Stream)))
-				m := segment.Mask(px, resolution(u))
+				m, pic := segment.Split(px, resolution(u))
 				js = append(js, shapes.Split(m))
-				l, err := background(px, m, resolution(u), int(DefaultQuality*float64(n)))
+				l, err := background(px, m, pic, resolution(u), int(DefaultQuality*float64(n)))
 				if err != nil {
 					t.Fatal(err)
 				}

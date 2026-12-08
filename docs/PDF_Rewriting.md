@@ -184,7 +184,9 @@ photographs (tiles whose paper is dark, or with mid-tones away from the
 ink, joined into regions and taken by their boxes); thick blobs over a
 square inch (shadows, page edges); and halftones and textures, by
 Bloomberg's halftone mask (Leptonica's method, written anew). Small marks
-near the edge of a picture's box, on clean paper, stay: captions.
+near the edge of a picture's box, on clean paper, stay: captions. Marks
+smaller than a letter (dpi/20) beside a picture's ink go with it: they are
+bits of its lines.
 
 **The colours.** `Colors` gives each mark a colour. Its lightness is the
 mean of its pixels from the 25th to the 50th percentile: the lighter half
@@ -217,7 +219,8 @@ Pixels within r0 = dpi/100 of the mask are the blurred edge of the ink and
 are left out. Those out to r1 = dpi/20 hold JPEG's ringing around the
 letters: they count less the nearer they are, and not at all if darker by
 6 levels than the paper beyond r1 (itself filled first, from the far pixels
-only). Distance alone was not enough: text rows stayed 4–5 levels darker
+only). The ink of pictures is an exception: only the background has it, so
+it counts in full however near the text. Distance alone was not enough: text rows stayed 4–5 levels darker
 than the paper between them (*checked*). A cell left with no weight is
 filled by push-pull: a pyramid of weighted means, each level filling the
 holes of the one below by bilinear interpolation. Leptonica fills its

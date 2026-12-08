@@ -54,7 +54,7 @@ func TestBackground(t *testing.T) {
 	const w, h, k = 600, 400, 3
 	p, paper := page(w, h)
 	m := Mask(p, 300)
-	bg := Background(p, m, k, 3, 15)
+	bg := Background(p, m, nil, k, 3, 15)
 	if bg.W != (w+k-1)/k || bg.H != (h+k-1)/k || bg.N != 1 {
 		t.Fatalf("background %dx%dx%d", bg.W, bg.H, bg.N)
 	}
@@ -102,10 +102,51 @@ func TestBackgroundEdge(t *testing.T) {
 			for i := range m.Pix {
 				m.Pix[i] = 0xff
 			}
-			bg := Background(p, m, 3, 1, 8)
+			bg := Background(p, m, nil, 3, 1, 8)
 			if c, ok := Uniform(bg); !ok || c != (Color{255, 255, 255}) {
 				t.Errorf("%d %v: all mask fills %v %v", n, sz, c, ok)
 			}
 		}
+	}
+}
+
+// TestBackgroundPicture: the ink of a picture beside text stays in the
+// background; without it, it would be cleared with the text's halo.
+func TestBackgroundPicture(t *testing.T) {
+	const w, h = 120, 120
+	p := &raster.Pixmap{W: w, H: h, N: 1, Pix: make([]byte, w*h)}
+	newMask := func() *raster.Bitmap {
+		return &raster.Bitmap{W: w, H: h, Stride: w / 8, Pix: make([]byte, w/8*h)}
+	}
+	m, pic := newMask(), newMask()
+	for y := range h {
+		for x := range w {
+			p.Pix[y*w+x] = 240
+			b := m
+			switch {
+			case y < 30 || y >= 90:
+				continue
+			case x >= 40 && x < 48: // text
+			case x >= 51 && x < 60: // picture
+				b = pic
+			default:
+				continue
+			}
+			p.Pix[y*w+x] = 20
+			b.Pix[y*b.Stride+x/8] |= 0x80 >> (x % 8)
+		}
+	}
+	bg := Background(p, m, pic, 3, 3, 15)
+	at := func(x int) int { return int(bg.Pix[60/3*bg.W+x/3]) }
+	for x := 51; x < 60; x += 3 {
+		if v := at(x); v > 30 {
+			t.Errorf("picture at %d: %d, want 20", x, v)
+		}
+	}
+	if v := at(20); v < 235 {
+		t.Errorf("paper: %d, want 240", v)
+	}
+	if v := at(64); v < 235 {
+		t.Errorf("paper by the picture: %d, want 240", v)
 	}
 }

@@ -145,13 +145,19 @@ func Threshold(gray []byte, w, h, r int, dark byte) *raster.Bitmap {
 // Mask returns the text and line art of a scan at dpi: thresholded,
 // without specks, photos and halftones.
 func Mask(p *raster.Pixmap, dpi float64) *raster.Bitmap {
+	m, _ := Split(p, dpi)
+	return m
+}
+
+// Split returns the mask, and the ink left out of it as part of a
+// picture (nil if none), which Background must keep.
+func Split(p *raster.Pixmap, dpi float64) (mask, picture *raster.Bitmap) {
 	g := inkGray(p)
 	pap := paper(g)
 	t, dark := stretch(g, pap)
 	b := Threshold(t, p.W, p.H, max(4, int(dpi/12)), dark)
 	fillHoles(b, g, pap)
-	clean(b, g, pap, dpi)
-	return b
+	return b, clean(b, g, pap, dpi)
 }
 
 // Contrast: a page whose ink (the darkest half percent) is within
@@ -207,8 +213,9 @@ func paper(g []byte) int {
 // paper (its pixels not ink) is dark; one a thick blob covers (print is
 // strokes; a photo, a shadow, the edge of the page are areas); one
 // crowded with tiny marks (halftone, photo texture). Marks centred in
-// a picture tile, or next to one, are erased.
-func clean(b *raster.Bitmap, g []byte, pap int, dpi float64) {
+// a picture tile, or next to one, are erased. It returns the ink of
+// the pictures, nil if none.
+func clean(b *raster.Bitmap, g []byte, pap int, dpi float64) *raster.Bitmap {
 	speck := max(2, int(dpi*dpi/20000)) // pixels; 4 at 300 dpi
 	ts := max(8, int(dpi/4))            // tile size
 	tw, th := (b.W+ts-1)/ts, (b.H+ts-1)/ts
@@ -316,17 +323,48 @@ func clean(b *raster.Bitmap, g []byte, pap int, dpi float64) {
 		}
 		return false
 	}
-	for _, c := range cs {
-		i := tile((c.X0+c.X1)/2, (c.Y0+c.Y1)/2)
-		if c.Area < speck || inPicture(c) || dense(c) || !standsOut(c, b.W, g, level[i]) {
-			for _, r := range c.Runs {
-				row := b.Pix[r.Y*b.Stride:]
-				for x := r.X0; x < r.X1; x++ {
-					row[x/8] &^= 0x80 >> (x % 8)
-				}
+	erase := func(c shapes.Component) {
+		for _, r := range c.Runs {
+			row := b.Pix[r.Y*b.Stride:]
+			for x := r.X0; x < r.X1; x++ {
+				row[x/8] &^= 0x80 >> (x % 8)
 			}
 		}
 	}
+	var gone, small []shapes.Component // ink of pictures; marks left, smaller than letters
+	reach := max(4, int(dpi/20))       // how far Background clears around a mark
+	for _, c := range cs {
+		i := tile((c.X0+c.X1)/2, (c.Y0+c.Y1)/2)
+		pic := inPicture(c) || dense(c)
+		switch {
+		case pic || c.Area < speck || !standsOut(c, b.W, g, level[i]):
+			erase(c)
+			if pic && c.Area >= speck {
+				gone = append(gone, c)
+			}
+		case max(c.X1-c.X0, c.Y1-c.Y0) <= reach:
+			small = append(small, c)
+		}
+	}
+	if len(gone) == 0 {
+		return nil
+	}
+	// Bits of a picture's lines go with it: kept, they would have the
+	// background cleared around them.
+	around := dilate(b, gone, reach)
+	for _, c := range small {
+		n := 0
+		for _, r := range c.Runs {
+			for x := r.X0; x < r.X1; x++ {
+				n += int(around.Pix[r.Y*b.Stride+x/8] >> (7 - x%8) & 1)
+			}
+		}
+		if 2*n >= c.Area {
+			erase(c)
+			gone = append(gone, c)
+		}
+	}
+	return dilate(b, gone, 0)
 }
 
 // fillHoles fills the holes of the marks of b that are darker than

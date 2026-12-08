@@ -225,3 +225,34 @@ func TestShades(t *testing.T) {
 		}
 	}
 }
+
+// TestPictureBits: a bit of ink by a picture goes with it; a letter by
+// it, and a dot away from it, stay.
+func TestPictureBits(t *testing.T) {
+	const w, h = 900, 600
+	p := &raster.Pixmap{W: w, H: h, N: 1, Pix: make([]byte, w*h)}
+	for i := range p.Pix {
+		p.Pix[i] = 240
+	}
+	fill := func(x0, y0, x1, y1 int) {
+		for y := y0; y < y1; y++ {
+			for x := x0; x < x1; x++ {
+				p.Pix[y*w+x] = 20
+			}
+		}
+	}
+	fill(100, 100, 300, 300) // the picture
+	fill(308, 150, 313, 155) // a bit
+	fill(308, 200, 313, 230) // a letter
+	fill(600, 400, 605, 405) // a dot
+	m := Mask(p, 300)
+	for _, c := range []struct {
+		name string
+		x, y int
+		want bool
+	}{{"picture", 200, 200, false}, {"bit", 310, 152, false}, {"letter", 310, 215, true}, {"dot", 602, 402, true}} {
+		if got := m.Pix[c.y*m.Stride+c.x/8]>>(7-c.x%8)&1 != 0; got != c.want {
+			t.Errorf("%s: in the mask %v, want %v", c.name, got, c.want)
+		}
+	}
+}

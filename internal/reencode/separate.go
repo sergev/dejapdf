@@ -59,11 +59,11 @@ func separate(r *pdfread.Reader, ims []*scan.Image, dpi map[*scan.Image]float64,
 			s.err = fmt.Errorf("not gray or colour")
 			return
 		}
-		m := segment.Mask(p, s.dpi)
+		m, pic := segment.Split(p, s.dpi)
 		s.j = shapes.Split(m)
 		s.fg = segment.Colors(p, s.j)
 		s.fg.Enhance(segment.Paper(p))
-		s.bg, s.err = background(p, m, s.dpi, int(q*float64(s.raw)))
+		s.bg, s.err = background(p, m, pic, s.dpi, int(q*float64(s.raw)))
 	})
 	var js []*jb2.Image
 	for _, s := range ss {

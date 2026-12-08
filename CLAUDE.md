@@ -136,7 +136,9 @@ Data flows from DjVu decoding through re-encoding to the PDF writer:
   away from the ink (photos), thick blobs over a square inch (shadows,
   page edges), and Bloomberg's halftone mask (Leptonica's method,
   written anew; textures too). Small marks at the edge of a picture's
-  box, on clean paper, stay: captions. Tile paper levels leave out the
+  box, on clean paper, stay: captions. Marks up to dpi/20 beside a
+  picture's ink go with it. `Split` also returns that ink, which
+  `Background` keeps however near the mask. Tile paper levels leave out the
   ink and a halo of dpi/150. `Colors` gives each mark its colour:
   lightness from its 25th–50th percentile pixels, hue from the mark and
   its halo summed against the paper (JPEG chroma subsampling spreads a

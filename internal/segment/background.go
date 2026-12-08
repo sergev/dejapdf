@@ -13,10 +13,15 @@ import "github.com/sergev/dejapdf/internal/raster"
 // alone. Cells left with no weight are filled by push-pull: a pyramid
 // of weighted means, each level filling the holes of the one below by
 // bilinear interpolation. The text leaves no ghost, and the fill is
-// smooth, so the wavelets spend nothing on it. The result is gray or
-// RGB.
-func Background(p *raster.Pixmap, m *raster.Bitmap, k, r0, r1 int) *raster.Pixmap {
+// smooth, so the wavelets spend nothing on it. The ink of pictures, pic
+// (may be nil), counts in full however near the mask, and so do the
+// pixels within r0 of it, if not of the mask: only the background has
+// it. The result is gray or RGB.
+func Background(p *raster.Pixmap, m, pic *raster.Bitmap, k, r0, r1 int) *raster.Pixmap {
 	d := distance(m, p.W, p.H, r1)
+	if pic != nil {
+		keepInk(d, pic, p.W, p.H, r0, r1)
+	}
 	far := paperLum(p, k, func(y int, wt []float64) {
 		for x, di := range d[y*p.W : (y+1)*p.W] {
 			wt[x] = float64(b2f(int(di) >= r1))
@@ -44,6 +49,16 @@ func Background(p *raster.Pixmap, m *raster.Bitmap, k, r0, r1 int) *raster.Pixma
 		out.Pix[i] = byte(min(max(v+0.5, 0), 255))
 	}
 	return out
+}
+
+// keepInk sets the distances d from the mask to r1, the farthest, at
+// the ink of pic and within r0 of it, but there not within r0 of the mask.
+func keepInk(d []uint16, pic *raster.Bitmap, w, h, r0, r1 int) {
+	for i, v := range distance(pic, w, h, r0+1) {
+		if v == 0 || int(v) <= r0 && int(d[i]) > r0 {
+			d[i] = uint16(min(r1, 1<<15))
+		}
+	}
 }
 
 // ghost is how much darker than the paper around a pixel near the ink
