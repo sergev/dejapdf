@@ -52,7 +52,7 @@ func TestScale(t *testing.T) {
 	}
 	for _, sel := range [][]int{nil, {1, n}} {
 		var out bytes.Buffer
-		if err := Select(r, &out, nil, sel, map[int]float64{n: s}, nil); err != nil {
+		if err := Select(r, &out, nil, sel, map[int]Size{n: {Scale: s}}, nil); err != nil {
 			t.Fatal(err)
 		}
 		r2, err := pdfread.Open(out.Bytes())

@@ -105,9 +105,10 @@ Data flows from DjVu decoding through re-encoding to the PDF writer:
   pixel to a point: under 150 dpi, the page is taken for at most 14
   inches long (up to 400 dpi). `downscale` (lossy only) reduces gray and
   colour scans over 350 dpi to 300, the median letter to no less than 24
-  pixels. `pageScales` scales such pages, when over
-  2.5 times the usual scanned page, to its length (`rewrite.Select`'s
-  `scale`: boxes, a `cm` before the content, annotations, destinations;
+  pixels. `pageSizes` scales such pages, when over
+  2.5 times the usual scanned page, to its length, and crops pages with
+  empty margins around the scan where most have none (`rewrite.Select`'s
+  `sizes`: boxes, a `cm` before the content, annotations, destinations;
   `Options.KeepSizes` turns it off, for tests).
   `Options.Pages` (`-p`) keeps only those pages (`rewrite.Select`: a
   one-level page tree, inherited attributes copied into each page,

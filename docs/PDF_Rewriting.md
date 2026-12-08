@@ -215,6 +215,10 @@ the median letter, measured at half the resolution, is left at least 24
 pixels high. Bilevel scans are never reduced.
 
 **The page size.** Such pages among normal ones make a viewer jump in size.
+So do scans centred on a sheet of paper when the other pages are the scan
+alone. If most are, a page showing nothing but one image on up to 90% of it
+(white fills and hidden text aside) and having no annotations is cropped to
+the image and scaled to the usual length, the median.
 A scanned page under 150 dpi, over 14 inches long and over 2.5 times the
 median of the scanned pages up to 14 inches is scaled to that median: its
 boxes, its content (by a `cm` put before it), its annotations, and the

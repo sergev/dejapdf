@@ -66,8 +66,8 @@ func Replace(r *pdfread.Reader, out io.Writer, repl map[int]*Stream) error {
 // Select is Replace keeping only the pages given, by index from 0, in
 // that order (all if nil), in a page tree of one level. References to
 // the pages left out become null; page labels, which count pages, are
-// dropped. The pages in scale, by index, are scaled. Step, if not nil, is told the bytes of each stream copied.
-func Select(r *pdfread.Reader, out io.Writer, repl map[int]*Stream, pages []int, scale map[int]float64,
+// dropped. The pages in sizes, by index, are resized. Step, if not nil, is told the bytes of each stream copied.
+func Select(r *pdfread.Reader, out io.Writer, repl map[int]*Stream, pages []int, sizes map[int]Size,
 	step func(int64)) error {
 	c := &copier{r: r, w: pdf.NewWriter(out), refs: map[int]pdf.Ref{}, repl: repl, step: step,
 		changed: map[int]pdf.Dict{}}
@@ -90,7 +90,7 @@ func Select(r *pdfread.Reader, out io.Writer, repl map[int]*Stream, pages []int,
 		c.catalog = cloneDict(cat)
 		delete(c.catalog, "Pages") // set after renumbering
 	}
-	if err := c.scalePages(scale); err != nil {
+	if err := c.resizePages(sizes); err != nil {
 		return err
 	}
 	// The writer's header says 1.5; a newer version goes into the

@@ -11,10 +11,17 @@ import (
 	"github.com/sergev/dejapdf/internal/pdfread"
 )
 
-// scalePages arranges for pages, by index, to be written scaled: their
+// Size is how to resize a page: cropped to Crop, in its own units,
+// unless that is empty, then scaled by Scale.
+type Size struct {
+	Scale float64
+	Crop  [4]float64
+}
+
+// resizePages arranges for pages, by index, to be written resized: their
 // boxes, content and annotations, and the destinations in them.
-func (c *copier) scalePages(scale map[int]float64) error {
-	if len(scale) == 0 {
+func (c *copier) resizePages(sizes map[int]Size) error {
+	if len(sizes) == 0 {
 		return nil
 	}
 	pages, err := c.r.Pages()
@@ -23,14 +30,21 @@ func (c *copier) scalePages(scale map[int]float64) error {
 	}
 	c.scaled = map[int]float64{}
 	for i, p := range pages {
-		s, n := scale[i], int(p.Ref)
-		if s <= 0 || s == 1 || n == 0 || c.drop[n] || c.scaled[n] != 0 || !c.scalable(p) {
+		size, n := sizes[i], int(p.Ref)
+		s := size.Scale
+		if s <= 0 || n == 0 || c.drop[n] || c.scaled[n] != 0 || !c.scalable(p) {
 			continue
 		}
 		c.scaled[n] = s
 		d, ok := c.changed[n]
 		if !ok {
 			d = cloneDict(p.Dict)
+		}
+		if b := size.Crop; b[2] > b[0] && b[3] > b[1] {
+			p.MediaBox, p.CropBox = b, b
+			for _, k := range []string{"BleedBox", "TrimBox", "ArtBox"} {
+				delete(d, k)
+			}
 		}
 		d["MediaBox"] = scaleBox(p.MediaBox, s)
 		delete(d, "CropBox")
@@ -64,7 +78,7 @@ func (c *copier) scalePages(scale map[int]float64) error {
 }
 
 // scalable reports whether p has nothing measured in page units that
-// scalePages leaves alone: patterns (not under the CTM), form fields,
+// resizePages leaves alone: patterns (not under the CTM), form fields,
 // article beads, viewports.
 func (c *copier) scalable(p pdfread.Page) bool {
 	for _, k := range []string{"UserUnit", "B", "VP"} {

@@ -63,6 +63,7 @@ type Page struct {
 	Uses     []Use
 	Text     int // visible text strings shown
 	TextOver int // of them, after an image covering part of the page
+	Drawn    int // paths and shadings painted, but for white fills
 	Scanned  bool
 }
 
@@ -174,22 +175,24 @@ func (w *walker) content(c any, res pdf.Dict, ctm [6]float64, depth int) {
 	if len(data) == 0 {
 		return
 	}
-	// The graphics state we track: the CTM and the text render mode.
+	// The graphics state we track: the CTM, the text render mode, and
+	// whether fills are white.
 	type state struct {
-		ctm  [6]float64
-		mode int
+		ctm   [6]float64
+		mode  int
+		white bool
 	}
 	var stack []state
-	mode := 0
+	mode, white := 0, false
 	pdfread.Content(data, func(op string, args []any) bool {
 		switch op {
 		case "q":
 			if len(stack) < 1000 {
-				stack = append(stack, state{ctm, mode})
+				stack = append(stack, state{ctm, mode, white})
 			}
 		case "Q":
 			if n := len(stack); n > 0 {
-				ctm, mode = stack[n-1].ctm, stack[n-1].mode
+				ctm, mode, white = stack[n-1].ctm, stack[n-1].mode, stack[n-1].white
 				stack = stack[:n-1]
 			}
 		case "cm":
@@ -219,6 +222,21 @@ func (w *walker) content(c any, res pdf.Dict, ctm [6]float64, depth int) {
 				if w.big {
 					w.page.TextOver++
 				}
+			}
+		case "g", "rg":
+			white = len(args) > 0
+			for _, a := range args {
+				white = white && (a == 1 || a == 1.0)
+			}
+		case "k", "cs", "sc", "scn":
+			white = false // or not known to be
+		case "f", "F", "f*":
+			if !white && !w.smask && !w.annot {
+				w.page.Drawn++
+			}
+		case "S", "s", "B", "B*", "b", "b*", "sh":
+			if !w.smask && !w.annot {
+				w.page.Drawn++
 			}
 		case "gs":
 			if len(args) == 1 {
@@ -381,6 +399,12 @@ func bounds(m [6]float64, x0, y0, x1, y1 float64) (float64, float64, float64, fl
 		miny, maxy = math.Min(miny, y), math.Max(maxy, y)
 	}
 	return minx, miny, maxx, maxy
+}
+
+// Bounds is the box the image is drawn in: left, bottom, right, top.
+func (u *Use) Bounds() [4]float64 {
+	x0, y0, x1, y1 := bounds(u.Matrix, 0, 0, 1, 1)
+	return [4]float64{x0, y0, x1, y1}
 }
 
 // use records a drawing of im under ctm.
