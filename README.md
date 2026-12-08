@@ -70,6 +70,8 @@ When making a scanned PDF smaller, dejapdf by default draws letters that
 look the same from one picture, which saves a lot of space. It takes care
 not to mix up similar characters such as 6 and 8. If you want every letter
 kept exactly as scanned, add `-lossless`; the file will be somewhat larger.
+Gray and colour scans of needlessly high resolution are also reduced, to about
+300 dots per inch; `-lossless` turns this off too.
 
 ## How well it works
 

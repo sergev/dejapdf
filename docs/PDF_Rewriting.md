@@ -79,7 +79,8 @@ Then:
   of the page and is not in an annotation or a soft mask.
 - A **page is scanned** when such images cover 70% of it together. Two
   half-page images make a scanned page; a figure in a typeset book does
-  not.
+  not. One image covering half is enough when it spans 90% of the height or
+  width and the page shows no text: a narrow page centred on a wider one.
 - A **document is scanned** when half its pages are. A typeset book with a
   scanned cover is not, and is left alone.
 
@@ -207,6 +208,11 @@ is darkened to it; saturated colours stay as printed.
 PDFs draw a pixel to a point, making the page several feet long and the
 scan 72 dpi. Below 150 dpi the page is taken to be at most 14 inches long,
 which gives a higher dpi, up to 400.
+
+A scan over 350 dpi is reduced to 300 (each pixel the mean of the area it
+covers) before anything else, unless `-lossless`. Small print needs more:
+the median letter, measured at half the resolution, is left at least 24
+pixels high. Bilevel scans are never reduced.
 
 **The page size.** Such pages among normal ones make a viewer jump in size.
 A scanned page under 150 dpi, over 14 inches long and over 2.5 times the

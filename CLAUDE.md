@@ -103,7 +103,9 @@ Data flows from DjVu decoding through re-encoding to the PDF writer:
   Images are separated in parallel within `memoryBudget` (2 GB,
   estimated per pixel). `resolution` corrects the dpi of scans drawn a
   pixel to a point: under 150 dpi, the page is taken for at most 14
-  inches long (up to 400 dpi). `pageScales` scales such pages, when over
+  inches long (up to 400 dpi). `downscale` (lossy only) reduces gray and
+  colour scans over 350 dpi to 300, the median letter to no less than 24
+  pixels. `pageScales` scales such pages, when over
   2.5 times the usual scanned page, to its length (`rewrite.Select`'s
   `scale`: boxes, a `cm` before the content, annotations, destinations;
   `Options.KeepSizes` turns it off, for tests).
@@ -117,7 +119,8 @@ Data flows from DjVu decoding through re-encoding to the PDF writer:
   content (`pdfread.Content`) through forms, soft-mask groups and
   annotation appearances: every image drawn with its matrix, dpi and
   page coverage, as `pdfimages -list` reports them. A page is scanned
-  when its images cover 70% of it; a document when half its pages are.
+  when its images cover 70% of it, or one covers half and spans 90% of a
+  side with no visible text; a document when half its pages are.
   `Plan` decides per image: JBIG2 (bilevel), separate (gray, colour) or
   keep, with the reason (CMYK is kept: viewers convert it each their
   own way, and we would fix one conversion). `dejapdf -dump file.pdf` prints it by page.

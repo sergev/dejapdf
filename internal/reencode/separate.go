@@ -59,6 +59,9 @@ func separate(r *pdfread.Reader, ims []*scan.Image, dpi map[*scan.Image]float64,
 			s.err = fmt.Errorf("not gray or colour")
 			return
 		}
+		if opt.Lossy {
+			p, s.dpi = downscale(p, s.dpi)
+		}
 		m, pic := segment.Split(p, s.dpi)
 		s.j = shapes.Split(m)
 		s.fg = segment.Colors(p, s.j)
@@ -160,7 +163,7 @@ const inset = 1e-5
 // layout builds the form: the unit square is the image, as when it was
 // drawn.
 func (s *separated) layout(cache *stencil.Cache) {
-	w, h := float64(s.im.Width), float64(s.im.Height)
+	w, h := float64(s.j.W), float64(s.j.H) // the image's, unless downscaled
 	xobj := pdf.Dict{}
 	var content []byte
 	size := 0

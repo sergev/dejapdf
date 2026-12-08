@@ -237,3 +237,43 @@ func TestPlan(t *testing.T) {
 		}
 	}
 }
+
+// TestLone: an image alone on a page wider than it makes a scan when it
+// spans the height and covers half, and there is no visible text.
+func TestLone(t *testing.T) {
+	for _, c := range []struct {
+		name, content string
+		want          bool
+	}{
+		{"narrow page", "q 400 0 0 800 100 20 cm /I Do Q", true},
+		{"hidden text", "q 400 0 0 800 100 20 cm /I Do Q BT 3 Tr (a) Tj ET", true},
+		{"visible text", "q 400 0 0 800 100 20 cm /I Do Q BT (a) Tj ET", false},
+		{"column", "q 200 0 0 800 100 20 cm /I Do Q", false},
+		{"figure", "q 480 0 0 600 60 120 cm /I Do Q", false},
+	} {
+		// No xref table: the reader finds the objects.
+		data := fmt.Sprintf(`%%PDF-1.4
+1 0 obj <</Type/Catalog/Pages 2 0 R>> endobj
+2 0 obj <</Type/Pages/Kids[3 0 R]/Count 1>> endobj
+3 0 obj <</Type/Page/Parent 2 0 R/MediaBox[0 0 600 840]/Contents 4 0 R/Resources<</XObject<</I 5 0 R>>>>>> endobj
+4 0 obj <</Length %d>> stream
+%s
+endstream endobj
+5 0 obj <</Subtype/Image/Width 1/Height 1/BitsPerComponent 8/ColorSpace/DeviceGray/Length 1>> stream
+x
+endstream endobj
+trailer <</Root 1 0 R>>
+`, len(c.content), c.content)
+		r, err := pdfread.Open([]byte(data))
+		if err != nil {
+			t.Fatal(err)
+		}
+		doc, err := Find(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := doc.Pages[0].Scanned; got != c.want {
+			t.Errorf("%s: scanned %v, want %v", c.name, got, c.want)
+		}
+	}
+}

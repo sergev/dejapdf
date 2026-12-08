@@ -49,6 +49,7 @@ type Use struct {
 	Image    *Image
 	Matrix   [6]float64 // the CTM: the unit square to user space
 	Coverage float64    // fraction of the crop box covered
+	Span     float64    // of its width or height, the larger
 	DPIX     float64
 	DPIY     float64
 	Inline   bool
@@ -72,10 +73,14 @@ type Document struct {
 }
 
 // minScan is the part of the page that scan images cover together;
-// minPart is the least an image covers to count.
+// minPart is the least an image covers to count. On a page with no
+// visible text, one image is enough if it covers minLone and spans
+// minSpan of the width or height: a narrow page centred on a wider one.
 const (
 	minScan = 0.7
 	minPart = 0.05
+	minLone = 0.5
+	minSpan = 0.9
 )
 
 // Find walks all pages of r.
@@ -96,13 +101,14 @@ func FindStep(r *pdfread.Reader, step func(done, all int)) (*Document, error) {
 		w.content(r.Resolve(p.Dict["Contents"]), p.Resources, identity, 0)
 		w.annots(p.Dict)
 		pg := w.page
-		total := 0.0
+		total, lone := 0.0, false
 		for _, u := range pg.Uses {
 			if u.Coverage >= minPart && !u.Annot && !u.SoftMask {
 				total += u.Coverage
+				lone = lone || u.Coverage >= minLone && u.Span >= minSpan
 			}
 		}
-		pg.Scanned = total >= minScan
+		pg.Scanned = total >= minScan || lone && pg.Text == 0
 		doc.Pages = append(doc.Pages, pg)
 		if step != nil {
 			step(i+1, len(pages))
@@ -389,6 +395,7 @@ func (w *walker) use(im *Image, ctm [6]float64, inline bool) {
 	iy := math.Min(y1, c[3]) - math.Max(y0, c[1])
 	if area := (c[2] - c[0]) * (c[3] - c[1]); ix > 0 && iy > 0 && area > 0 {
 		u.Coverage = ix * iy / area
+		u.Span = max(ix/(c[2]-c[0]), iy/(c[3]-c[1]))
 	}
 	// Pixels per inch along the image's own axes.
 	if l := math.Hypot(ctm[0], ctm[1]); l > 0 {

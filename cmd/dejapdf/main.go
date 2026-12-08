@@ -93,7 +93,7 @@ func main() {
 	quality := flag.Float64("q", 0, fmt.Sprintf("colour layer size: a multiple of the DjVu size (default %g),\nor for a PDF a fraction of the scan image (default %g)", convert.DefaultQuality, reencode.DefaultQuality))
 	pages := flag.String("p", "", "pages to convert, like 1-10,15 (default all)")
 	verbose := flag.Bool("v", false, "show a size report by layer")
-	lossless := flag.Bool("lossless", false, "PDF input: keep the shapes of the text exact (default: alike shapes\nare drawn alike, guarded against look-alike characters)")
+	lossless := flag.Bool("lossless", false, "PDF input: keep the shapes of the text exact (default: alike shapes\nare drawn alike, guarded against look-alike characters; gray and\ncolour scans over 350 dpi are reduced to about 300)")
 	quiet := flag.Bool("quiet", false, "print nothing but warnings and errors")
 	cpuProfile := flag.String("cpuprofile", "", "write a CPU profile to `file`")
 	traceFile := flag.String("trace", "", "write an execution trace to `file`")
