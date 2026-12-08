@@ -66,7 +66,7 @@ func check(t *testing.T, path string, lossy bool) {
 	}
 	r, doc := open(t, data)
 	var out bytes.Buffer
-	st, err := Reencode(r, doc, &out, Options{Lossy: lossy, Warn: func(err error) { t.Error(err) }})
+	st, err := Reencode(r, doc, &out, Options{Lossy: lossy, KeepSizes: true, Warn: func(err error) { t.Error(err) }})
 	if _, ok := err.(*NothingError); ok {
 		t.Skip(err)
 	}

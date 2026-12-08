@@ -28,7 +28,8 @@ type copier struct {
 	catalog pdf.Dict // the catalog, if changed
 	repl    map[int]*Stream
 	drop    map[int]bool     // pages and page tree nodes left out
-	page    map[int]pdf.Dict // pages kept, in a new page tree
+	changed map[int]pdf.Dict // objects changed: pages in a new page tree, or scaled
+	scaled  map[int]float64  // pages scaled
 	step    func(int64)      // told the bytes of each stream copied
 }
 
@@ -59,15 +60,17 @@ func Copy(r *pdfread.Reader, out io.Writer) error {
 // Replace is Copy with the stream objects in repl, by object number,
 // replaced.
 func Replace(r *pdfread.Reader, out io.Writer, repl map[int]*Stream) error {
-	return Select(r, out, repl, nil, nil)
+	return Select(r, out, repl, nil, nil, nil)
 }
 
 // Select is Replace keeping only the pages given, by index from 0, in
 // that order (all if nil), in a page tree of one level. References to
 // the pages left out become null; page labels, which count pages, are
-// dropped. Step, if not nil, is told the bytes of each stream copied.
-func Select(r *pdfread.Reader, out io.Writer, repl map[int]*Stream, pages []int, step func(int64)) error {
-	c := &copier{r: r, w: pdf.NewWriter(out), refs: map[int]pdf.Ref{}, repl: repl, step: step}
+// dropped. The pages in scale, by index, are scaled. Step, if not nil, is told the bytes of each stream copied.
+func Select(r *pdfread.Reader, out io.Writer, repl map[int]*Stream, pages []int, scale map[int]float64,
+	step func(int64)) error {
+	c := &copier{r: r, w: pdf.NewWriter(out), refs: map[int]pdf.Ref{}, repl: repl, step: step,
+		changed: map[int]pdf.Dict{}}
 	tr := r.Trailer()
 
 	// The root of the page tree goes where the writer reserved it.
@@ -86,6 +89,9 @@ func Select(r *pdfread.Reader, out io.Writer, repl map[int]*Stream, pages []int,
 		c.w.Object(c.w.PageTree(), c.value(pages))
 		c.catalog = cloneDict(cat)
 		delete(c.catalog, "Pages") // set after renumbering
+	}
+	if err := c.scalePages(scale); err != nil {
+		return err
 	}
 	// The writer's header says 1.5; a newer version goes into the
 	// catalog (7.7.2), unless it has a newer one.
@@ -153,7 +159,7 @@ func (c *copier) write(n int) {
 		c.w.Object(r, c.catalogValue(v))
 		return
 	}
-	if d, ok := c.page[n]; ok {
+	if d, ok := c.changed[n]; ok {
 		c.w.Object(r, c.value(d))
 		return
 	}
@@ -225,6 +231,7 @@ func (c *copier) value(v any) any {
 		}
 		return pdf.Raw(strconv.FormatFloat(v, 'f', -1, 64))
 	case pdf.Array:
+		v = c.scaleDest(v)
 		out := make(pdf.Array, len(v))
 		for i, e := range v {
 			out[i] = c.value(e)
@@ -261,7 +268,6 @@ func (c *copier) selectPages(cat pdf.Dict, sel []int) {
 	}
 	var leaves []leaf
 	c.drop = map[int]bool{}
-	c.page = map[int]pdf.Dict{}
 	inheritable := []string{"Resources", "MediaBox", "CropBox", "Rotate"}
 	var walk func(v any, in pdf.Dict, depth int)
 	walk = func(v any, in pdf.Dict, depth int) {
@@ -310,7 +316,7 @@ func (c *copier) selectPages(cat pdf.Dict, sel []int) {
 			continue
 		}
 		delete(c.drop, int(l.ref))
-		c.page[int(l.ref)] = l.dict
+		c.changed[int(l.ref)] = l.dict
 		kids = append(kids, c.ref(int(l.ref)))
 	}
 	c.w.Object(c.w.PageTree(), pdf.Dict{"Type": pdf.Name("Pages"), "Kids": kids, "Count": len(kids)})

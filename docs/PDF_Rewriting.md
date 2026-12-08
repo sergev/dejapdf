@@ -208,6 +208,14 @@ PDFs draw a pixel to a point, making the page several feet long and the
 scan 72 dpi. Below 150 dpi the page is taken to be at most 14 inches long,
 which gives a higher dpi, up to 400.
 
+**The page size.** Such pages among normal ones make a viewer jump in size.
+A scanned page under 150 dpi, over 14 inches long and over 2.5 times the
+median of the scanned pages up to 14 inches is scaled to that median: its
+boxes, its content (by a `cm` put before it), its annotations, and the
+destinations in it. A fold-out, and a document of large pages only, stay as
+they are; so do pages with patterns, which the `cm` does not move, or form
+fields.
+
 **The background.** `Background` reduces the scan to about 100 dpi (by
 the factor nearest to dpi/100) and fills what the text covered, so that
 the text leaves no ghost and the wavelets spend nothing on it:

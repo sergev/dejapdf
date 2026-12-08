@@ -103,7 +103,10 @@ Data flows from DjVu decoding through re-encoding to the PDF writer:
   Images are separated in parallel within `memoryBudget` (2 GB,
   estimated per pixel). `resolution` corrects the dpi of scans drawn a
   pixel to a point: under 150 dpi, the page is taken for at most 14
-  inches long (up to 400 dpi).
+  inches long (up to 400 dpi). `pageScales` scales such pages, when over
+  2.5 times the usual scanned page, to its length (`rewrite.Select`'s
+  `scale`: boxes, a `cm` before the content, annotations, destinations;
+  `Options.KeepSizes` turns it off, for tests).
   `Options.Pages` (`-p`) keeps only those pages (`rewrite.Select`: a
   one-level page tree, inherited attributes copied into each page,
   references to the others null, page labels dropped). A document with

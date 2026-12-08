@@ -46,7 +46,7 @@ func TestAcrobat(t *testing.T) {
 		}
 		r, doc := open(t, data)
 		var out bytes.Buffer
-		st, err := Reencode(r, doc, &out, Options{})
+		st, err := Reencode(r, doc, &out, Options{KeepSizes: true})
 		if _, ok := err.(*NothingError); ok {
 			continue
 		}

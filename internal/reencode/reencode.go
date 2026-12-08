@@ -41,6 +41,8 @@ type Options struct {
 	Lossy   bool            // substitute alike shapes
 	Quality float64         // background size cap, a fraction of the image; 0 means DefaultQuality
 	Pages   []int           // pages to keep, from 0 in output order; nil means all
+
+	KeepSizes bool // leave pages far larger than the others so
 }
 
 // NothingError is returned, before anything is written, when the
@@ -107,7 +109,11 @@ func Reencode(r *pdfread.Reader, doc *scan.Document, out io.Writer, opt Options)
 		separate(r, seps[k:min(k+GroupSize, len(seps))], dpi, repl, st, &opt, w)
 	}
 	w.writing()
-	return st, rewrite.Select(r, out, repl, opt.Pages, opt.Meter.Add)
+	var scale map[int]float64
+	if !opt.KeepSizes {
+		scale = pageScales(r, doc)
+	}
+	return st, rewrite.Select(r, out, repl, opt.Pages, scale, opt.Meter.Add)
 }
 
 // coded is an image's replacement.

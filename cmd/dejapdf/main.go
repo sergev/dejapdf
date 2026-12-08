@@ -276,7 +276,7 @@ func reencodeFile(in string, data []byte, out string, quality float64, pages str
 		if sel == nil {
 			_, err = f.Write(data)
 		} else {
-			err = rewrite.Select(r, f, nil, sel, m.Add)
+			err = rewrite.Select(r, f, nil, sel, nil, m.Add)
 		}
 	}
 	if cerr := f.Close(); err == nil {
