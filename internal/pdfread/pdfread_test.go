@@ -109,13 +109,10 @@ func TestStreamsQpdf(t *testing.T) {
 }
 
 func compareQpdf(t *testing.T, path string) {
-	dir, err := os.MkdirTemp("", "qpdf")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer os.RemoveAll(dir)
-	out, err := exec.Command("qpdf", "--json=2", "--json-key=qpdf", "--json-stream-data=file",
-		"--json-stream-prefix="+filepath.Join(dir, "s"), "--decode-level=generalized", path).Output()
+	// Inline: Ubuntu's AppArmor profile keeps qpdf from writing the
+	// streams to files.
+	out, err := exec.Command("qpdf", "--json=2", "--json-key=qpdf", "--json-stream-data=inline",
+		"--decode-level=generalized", path).Output()
 	if len(out) == 0 {
 		t.Logf("%s: qpdf fails: %v", path, err)
 		return
@@ -125,8 +122,8 @@ func compareQpdf(t *testing.T, path string) {
 	}
 	var objs map[string]struct {
 		Stream *struct {
-			Datafile string
-			Dict     map[string]any
+			Data []byte // base64 in the JSON
+			Dict map[string]any
 		}
 	}
 	if err := json.Unmarshal(out, &j); err != nil || len(j.Qpdf) < 2 {
@@ -148,10 +145,7 @@ func compareQpdf(t *testing.T, path string) {
 			t.Errorf("%s: object %d %d: not a stream", path, num, gen)
 			continue
 		}
-		want, err := os.ReadFile(o.Stream.Datafile)
-		if err != nil {
-			t.Fatal(err)
-		}
+		want := o.Stream.Data
 		// The filters qpdf left, which must end ours.
 		var left []string
 		switch f := o.Stream.Dict["/Filter"].(type) {
