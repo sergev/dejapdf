@@ -9,11 +9,13 @@ PANDOC ?= pandoc
 FIGURES = $(patsubst %.py,%.svg,$(filter-out figures/svg.py,$(wildcard figures/*.py)))
 
 # Articles to PDF via pandoc and typst. The PDFs are committed (docs/*.pdf);
-# only these are made or removed, never the downloaded specs.
+# only these are made or removed, never the downloaded specs. The font is
+# typst's default, named because typst 0.15 rejects pandoc's empty one.
 ARTICLES = $(filter-out README.md,$(wildcard *.md))
 PDFS = $(patsubst %.md,%.pdf,$(ARTICLES))
 PANDOCFLAGS = -f markdown+gfm_auto_identifiers --pdf-engine=typst --columns=200 \
-	--include-in-header=style.typ -V papersize=a4 -V margin.x=2cm -V margin.y=2cm
+	--include-in-header=style.typ -V papersize=a4 -V margin.x=2cm -V margin.y=2cm \
+	-V mainfont="Libertinus Serif"
 
 all: figures pdf
 
