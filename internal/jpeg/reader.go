@@ -740,8 +740,12 @@ func DecodePlanes(r io.Reader) (*Planes, error) {
 	return p, nil
 }
 
-// crop copies a w×h plane, taking every sx-th, sy-th sample.
+// crop copies a w×h plane, taking every sx-th, sy-th sample; a plane
+// stored so already is returned as it is.
 func crop(pix []byte, stride, w, h, sx, sy int) []byte {
+	if stride == w && sx == 1 && sy == 1 && len(pix) >= w*h {
+		return pix[:w*h]
+	}
 	out := make([]byte, w*h)
 	for y := range h {
 		row := pix[y*sy*stride:]

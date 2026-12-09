@@ -119,7 +119,7 @@ func Reencode(r *pdfread.Reader, doc *scan.Document, out io.Writer, opt Options)
 // coded is an image's replacement.
 type coded struct {
 	im   *scan.Image
-	bm   *raster.Bitmap
+	dec  [2]float64 // the bitmap's /Decode
 	j    *jb2.Image
 	data []byte
 	glob *stencil.Globals
@@ -140,8 +140,8 @@ func group(r *pdfread.Reader, ims []*scan.Image, repl map[int]*rewrite.Stream, s
 			c.err = err
 			return
 		}
-		c.bm = v.(*raster.Bitmap)
-		c.j = shapes.Split(c.bm)
+		bm := v.(*raster.Bitmap)
+		c.dec, c.j = bm.Decode, shapes.Split(bm)
 	})
 	var js []*jb2.Image
 	for _, c := range cs {
@@ -231,7 +231,7 @@ func imageDict(c *coded, glob *rewrite.Stream) pdf.Dict {
 	if glob != nil {
 		d["DecodeParms"] = pdf.Dict{"JBIG2Globals": glob}
 	}
-	if dec := c.bm.Decode; dec != [2]float64{0, 1} {
+	if dec := c.dec; dec != [2]float64{0, 1} {
 		d["Decode"] = pdf.Array{number(dec[0]), number(dec[1])}
 	}
 	return d

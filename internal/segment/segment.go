@@ -371,13 +371,14 @@ func clean(b *raster.Bitmap, g []byte, pap int, dpi float64) *raster.Bitmap {
 // halfway from their ink to the paper: the inside of strokes wider than
 // the threshold window.
 func fillHoles(b *raster.Bitmap, g []byte, pap int) {
+	var on, seen []bool // of each mark's box, reused
 	for _, c := range shapes.Components(b) {
 		w, h := c.X1-c.X0, c.Y1-c.Y0
 		if w < 3 || h < 3 {
 			continue
 		}
 		ink := 0
-		on := make([]bool, w*h)
+		on = grow(on, w*h)
 		for _, r := range c.Runs {
 			for x := r.X0; x < r.X1; x++ {
 				on[(r.Y-c.Y0)*w+x-c.X0] = true
@@ -387,7 +388,7 @@ func fillHoles(b *raster.Bitmap, g []byte, pap int) {
 		mid := (ink/c.Area + pap) / 2
 		// Label the white areas inside the box; those touching its edge
 		// are outside.
-		seen := make([]bool, w*h)
+		seen = grow(seen, w*h)
 		var stack, area []int
 		for start := range on {
 			if on[start] || seen[start] {
@@ -420,6 +421,16 @@ func fillHoles(b *raster.Bitmap, g []byte, pap int) {
 			}
 		}
 	}
+}
+
+// grow returns s cleared to n elements, reusing it if large enough.
+func grow(s []bool, n int) []bool {
+	if cap(s) < n {
+		return make([]bool, n)
+	}
+	s = s[:n]
+	clear(s)
+	return s
 }
 
 // minContrast is how much darker than the paper of its tile print is.

@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"sync"
 
 	"github.com/sergev/dejapdf/internal/pdf"
 )
@@ -102,14 +103,35 @@ func predictAfter(data []byte, err error, p pdf.Dict, resolve func(any) any) ([]
 	return data, err
 }
 
+// Decompressors to reuse: each has a 32 KB window, and a book has tens
+// of thousands of small content streams.
+var zlibPool, flatePool sync.Pool
+
 // inflate decodes zlib data; raw deflate data and a broken or missing
 // checksum are accepted, as in viewers.
 func inflate(data []byte) ([]byte, error) {
 	var rd io.Reader
-	if zr, err := zlib.NewReader(bytes.NewReader(data)); err == nil {
+	zr, _ := zlibPool.Get().(io.ReadCloser)
+	var err error
+	if zr == nil {
+		zr, err = zlib.NewReader(bytes.NewReader(data))
+	} else {
+		err = zr.(zlib.Resetter).Reset(bytes.NewReader(data), nil)
+	}
+	if zr != nil {
+		defer zlibPool.Put(zr)
+	}
+	if err == nil {
 		rd = zr
 	} else {
-		rd = flate.NewReader(bytes.NewReader(data))
+		fr, _ := flatePool.Get().(io.ReadCloser)
+		if fr == nil {
+			fr = flate.NewReader(bytes.NewReader(data))
+		} else {
+			fr.(flate.Resetter).Reset(bytes.NewReader(data), nil)
+		}
+		defer flatePool.Put(fr)
+		rd = fr
 	}
 	out, err := io.ReadAll(io.LimitReader(rd, int64(maxDecoded)))
 	if err == zlib.ErrChecksum || err == io.ErrUnexpectedEOF && len(out) > 0 {

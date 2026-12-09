@@ -4,6 +4,7 @@
 package pdfread
 
 import (
+	"bytes"
 	"errors"
 	"strconv"
 
@@ -146,6 +147,9 @@ func (l *lexer) object(depth int) (any, error) {
 
 // number parses tok; an integer followed by "G R" is a reference.
 func (l *lexer) number(tok []byte) any {
+	if bytes.IndexByte(tok, '.') >= 0 {
+		return parseReal(tok) // ParseInt would fail, with an error to collect
+	}
 	n, err := strconv.ParseInt(string(tok), 10, 64)
 	if err != nil {
 		return parseReal(tok)

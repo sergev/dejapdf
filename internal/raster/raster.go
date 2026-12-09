@@ -271,12 +271,15 @@ func toPixmap(s *samples, cs *colorSpace, dec []float64) (*Pixmap, error) {
 	if s.n != cs.n && cs.index == nil {
 		return nil, errors.New("raster: components do not match the colour space")
 	}
-	pm := &Pixmap{W: s.w, H: s.h, N: cs.n, Pix: make([]byte, s.w*s.h*cs.n)}
-	buf := make([]byte, s.stride())
 	identity := s.bpc == 8 && cs.index == nil
 	for i := 0; i < len(dec) && identity; i += 2 {
 		identity = dec[i] == 0 && dec[i+1] == 1
 	}
+	if n := s.w * s.h * cs.n; identity && len(s.data) >= n {
+		return &Pixmap{W: s.w, H: s.h, N: cs.n, Pix: s.data[:n:n]}, nil // the samples are the pixels
+	}
+	pm := &Pixmap{W: s.w, H: s.h, N: cs.n, Pix: make([]byte, s.w*s.h*cs.n)}
+	buf := make([]byte, s.stride())
 	// Each component's levels, by sample value.
 	var lut [][]byte
 	if !identity && cs.index == nil {
