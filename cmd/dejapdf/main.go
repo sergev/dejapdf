@@ -32,6 +32,10 @@ import (
 
 var version = moduleVersion()
 
+// defaultMemoryLimit is the memory the Go runtime keeps to, unless
+// GOMEMLIMIT says otherwise: it collects garbage harder near it.
+const defaultMemoryLimit = 2 << 30
+
 // moduleVersion is the version Go stamps into the binary: the tag
 // v1.1.N (N the number of commits when tagged), or a pseudo-version
 // after it; 1.1.0 when there is none.
@@ -88,6 +92,9 @@ func printFlags(w io.Writer, order []string) {
 }
 
 func main() {
+	if os.Getenv("GOMEMLIMIT") == "" {
+		debug.SetMemoryLimit(defaultMemoryLimit)
+	}
 	showVersion := flag.Bool("version", false, "print version and exit")
 	dump := flag.Bool("dump", false, "print the chunk tree, like djvudump; for a PDF, the scan images by page")
 	quality := flag.Float64("q", 0, fmt.Sprintf("colour layer size: a multiple of the DjVu size (default %g),\nor for a PDF a fraction of the scan image (default %g)", convert.DefaultQuality, reencode.DefaultQuality))

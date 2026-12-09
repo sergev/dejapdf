@@ -100,8 +100,9 @@ Data flows from DjVu decoding through re-encoding to the PDF writer:
   (opj_decompress, jbig2dec); pages render in MuPDF, and print in
   Reader, alike blurred (26 dB at 50 dpi). Etudes 15× (9.1× lossless;
   the text layer, copied, is 2.1 MB of it).
-  Images are separated in parallel within `memoryBudget` (2 GB,
-  estimated per pixel). `resolution` corrects the dpi of scans drawn a
+  Images are separated in parallel within `memoryBudget` (3/4 of the
+  memory limit, estimated per pixel); the command line sets the limit to
+  2 GB unless GOMEMLIMIT is set. `resolution` corrects the dpi of scans drawn a
   pixel to a point: under 150 dpi, the page is taken for at most 14
   inches long (up to 400 dpi). `downscale` (lossy only) reduces gray and
   colour scans over 350 dpi to 300, the median letter to no less than 24

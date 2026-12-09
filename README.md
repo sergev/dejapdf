@@ -73,6 +73,10 @@ kept exactly as scanned, add `-lossless`; the file will be somewhat larger.
 Gray and colour scans of needlessly high resolution are also reduced, to about
 300 dots per inch; `-lossless` turns this off too.
 
+dejapdf keeps to about 2 GB of memory, working on fewer pages at once if
+need be. To allow it more, or less, set `GOMEMLIMIT`, for example
+`GOMEMLIMIT=4GiB dejapdf in.pdf out.pdf`.
+
 ## How well it works
 
 - Nine scanned DjVu books became PDFs 1.06–1.18 times the DjVu size.

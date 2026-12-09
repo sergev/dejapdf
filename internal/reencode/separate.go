@@ -5,6 +5,8 @@ package reencode
 
 import (
 	"fmt"
+	"math"
+	"runtime/debug"
 
 	"github.com/sergev/dejapdf/internal/jb2"
 	"github.com/sergev/dejapdf/internal/pdf"
@@ -42,7 +44,7 @@ func separate(r *pdfread.Reader, ims []*scan.Image, dpi map[*scan.Image]float64,
 	}
 	ss := make([]*separated, len(ims))
 	cost := func(i int) int64 { return separateMemory(ims[i], dpi[ims[i]]) }
-	parallelWithin(memoryBudget, len(ims), cost, func(i int) {
+	parallelWithin(memoryBudget(), len(ims), cost, func(i int) {
 		defer w.add(ims[i], separateCost.decode)
 		s := &separated{im: ims[i], dpi: dpi[ims[i]]}
 		ss[i] = s
@@ -143,8 +145,14 @@ func resolution(u scan.Use) float64 {
 }
 
 // memoryBudget caps the estimated memory, in bytes, of the images being
-// separated at once. A larger image runs alone.
-var memoryBudget int64 = 2 << 30
+// separated at once: 3/4 of the memory limit, or 1 GB without one; the
+// rest is the file, and the images done. A larger image runs alone.
+func memoryBudget() int64 {
+	if l := debug.SetMemoryLimit(-1); l < math.MaxInt64 {
+		return l * 3 / 4
+	}
+	return 1 << 30
+}
 
 // separateMemory estimates the memory in use while im is separated: its
 // pixels, luminance and distances from the mask, and the pyramids of
